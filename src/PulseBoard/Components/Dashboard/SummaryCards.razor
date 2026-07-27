@@ -1,0 +1,35 @@
+@using PulseBoard.Models
+
+<div class="summary-row">
+    <div class="stat-card">
+        <span class="stat-label">Current Price</span>
+        <span class="stat-value">@FormatUsd(Snapshot.CurrentPrice)</span>
+    </div>
+
+    <div class="stat-card">
+        <span class="stat-label">24h Change</span>
+        <span class="stat-value @(Snapshot.PriceChangePercentage24h >= 0 ? "positive" : "negative")">
+            @(Snapshot.PriceChangePercentage24h >= 0 ? "+" : "")@Snapshot.PriceChangePercentage24h.ToString("0.00")%
+        </span>
+    </div>
+
+    <div class="stat-card">
+        <span class="stat-label">24h High</span>
+        <span class="stat-value accent-blue">@FormatUsd(Snapshot.High24h)</span>
+    </div>
+
+    <div class="stat-card">
+        <span class="stat-label">24h Low</span>
+        <span class="stat-value accent-blue">@FormatUsd(Snapshot.Low24h)</span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public CoinSnapshot Snapshot { get; set; } = null!;
+
+    private static string FormatUsd(decimal value) =>
+        value >= 1
+            ? value.ToString("$#,##0.00")
+            : value.ToString("$0.00####");
+}

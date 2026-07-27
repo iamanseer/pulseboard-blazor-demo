@@ -1,0 +1,34 @@
+@using PulseBoard.Models
+@inject IJSRuntime JS
+
+<div class="chart-panel">
+    <canvas id="@CanvasId"></canvas>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string CanvasId { get; set; } = "price-chart";
+
+    /// <summary>Full (re)build — used on first render and whenever the tracked asset changes.</summary>
+    public async Task RenderAsync(IReadOnlyList<PricePoint> history, string currencyLabel)
+    {
+        var labels = history.Select(p => p.Timestamp.UtcDateTime.ToString("HH:mm")).ToArray();
+        var prices = history.Select(p => (double)p.Price).ToArray();
+        decimal? avg = history.Count > 0 ? history.Average(p => p.Price) : null;
+
+        await JS.InvokeVoidAsync(
+            "pulseboardChart.build",
+            CanvasId,
+            labels,
+            prices,
+            avg.HasValue ? (double)avg.Value : (double?)null,
+            currencyLabel);
+    }
+
+    /// <summary>Appends one live tick without redrawing the whole chart.</summary>
+    public async Task AppendAsync(PricePoint point, int maxPoints)
+    {
+        var label = point.Timestamp.UtcDateTime.ToString("HH:mm");
+        await JS.InvokeVoidAsync("pulseboardChart.append", CanvasId, label, (double)point.Price, maxPoints);
+    }
+}

@@ -7,12 +7,28 @@
     <base href="/" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="PulseBoard.styles.css" />
-    <HeadOutlet @rendermode="InteractiveServer" />
+    <link rel="stylesheet" href="css/pulseboard.css" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <HeadOutlet @rendermode="@InteractiveServerNoPrerender" />
 </head>
 
 <body>
-    <Routes @rendermode="InteractiveServer" />
+    <Routes @rendermode="@InteractiveServerNoPrerender" />
     <script src="_framework/blazor.web.js"></script>
+    <script src="lib/chartjs/chart.umd.min.js"></script>
+    <script src="js/chart-interop.js"></script>
 </body>
+
+@code {
+    // Prerendering would call OnInitializedAsync (and hit the CoinGecko API)
+    // once on the initial HTTP request and again when the SignalR circuit
+    // attaches. This dashboard has no need for prerendered HTML, so it's
+    // disabled to avoid the duplicate fetch and keep the data lifecycle
+    // tied to a single circuit.
+    private static readonly InteractiveServerRenderMode InteractiveServerNoPrerender = new(prerender: false);
+}
 
 </html>

@@ -1,0 +1,30 @@
+@using PulseBoard.Models
+
+<div class="settings-panel">
+    <span class="settings-label">Tracking</span>
+    <div class="asset-toggle">
+        @foreach (var asset in Assets)
+        {
+            <button type="button"
+                    class="asset-btn @(asset == Selected ? "active" : "")"
+                    disabled="@(Disabled || asset == Selected)"
+                    @onclick="() => OnSelect.InvokeAsync(asset)">
+                @asset.Symbol
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TrackedAsset> Assets { get; set; } = TrackedAsset.All;
+
+    [Parameter, EditorRequired]
+    public TrackedAsset Selected { get; set; } = TrackedAsset.Bitcoin;
+
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    [Parameter, EditorRequired]
+    public EventCallback<TrackedAsset> OnSelect { get; set; }
+}

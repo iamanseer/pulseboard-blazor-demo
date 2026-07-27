@@ -1,7 +1,106 @@
-﻿@page "/"
+@page "/"
+@using PulseBoard.Components.Dashboard
+@using PulseBoard.Models
+@using PulseBoard.Services
+@implements IAsyncDisposable
+@inject PriceFeedState Feed
 
-<PageTitle>Home</PageTitle>
+<PageTitle>PulseBoard</PageTitle>
 
-<h1>Hello, world!</h1>
+<div class="dashboard">
+    <header class="dashboard-header">
+        <div class="brand">
+            <span class="brand-dot"></span>
+            <span class="brand-name">PulseBoard</span>
+        </div>
+        <div class="live-indicator @(Feed.ErrorMessage is null ? "" : "live-indicator--error")">
+            <span class="pulse-dot"></span>
+            @if (Feed.ErrorMessage is null)
+            {
+                <span>Live &middot; refreshes every 45s</span>
+            }
+            else
+            {
+                <span>Connection issue</span>
+            }
+        </div>
+    </header>
 
-Welcome to your new app.
+    <SettingsPanel Assets="TrackedAsset.All" Selected="Feed.SelectedAsset" Disabled="Feed.IsLoading" OnSelect="HandleAssetSelected" />
+
+    @if (Feed.ErrorMessage is not null)
+    {
+        <div class="error-banner" role="alert">
+            <span>&#9888; @Feed.ErrorMessage</span>
+            <button type="button" @onclick="HandleRetry">Retry</button>
+        </div>
+    }
+
+    @if (Feed.IsLoading && Feed.Snapshot is null)
+    {
+        <div class="loading-state">
+            <div class="spinner" aria-hidden="true"></div>
+            <span>Loading @Feed.SelectedAsset.Name data&hellip;</span>
+        </div>
+    }
+    else if (Feed.Snapshot is not null)
+    {
+        <SummaryCards Snapshot="Feed.Snapshot" />
+
+        <PriceChart @ref="_chart" CanvasId="price-chart-canvas" />
+
+        <p class="last-updated">
+            Last updated @(Feed.LastRefreshed?.ToLocalTime().ToString("HH:mm:ss") ?? "—") &middot; source: CoinGecko
+        </p>
+    }
+</div>
+
+@code {
+    private PriceChart? _chart;
+    private int _renderedGeneration = -1;
+    private DateTimeOffset? _lastAppendedTimestamp;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Feed.OnChange += HandleFeedChangedAsync;
+        await Feed.InitializeAsync();
+    }
+
+    private Task HandleFeedChangedAsync() => InvokeAsync(StateHasChanged);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_chart is null || Feed.IsLoading || Feed.ErrorMessage is not null || Feed.Snapshot is null)
+        {
+            return;
+        }
+
+        // A generation bump means the whole series was replaced (initial load
+        // or asset switch) — redraw from scratch. Otherwise a single new
+        // point arrived from the refresh timer — append it in place.
+        if (_renderedGeneration != Feed.AssetGeneration)
+        {
+            _renderedGeneration = Feed.AssetGeneration;
+            _lastAppendedTimestamp = Feed.History.Count > 0 ? Feed.History[^1].Timestamp : null;
+            await _chart.RenderAsync(Feed.History, $"{Feed.SelectedAsset.Symbol}/USD");
+            return;
+        }
+
+        var latest = Feed.History.Count > 0 ? Feed.History[^1] : null;
+        if (latest is not null && latest.Timestamp != _lastAppendedTimestamp)
+        {
+            _lastAppendedTimestamp = latest.Timestamp;
+            await _chart.AppendAsync(latest, PriceFeedState.HistoryWindowSize);
+        }
+    }
+
+    private Task HandleAssetSelected(TrackedAsset asset) => Feed.SwitchAssetAsync(asset);
+
+    private Task HandleRetry() => Feed.RefreshNowAsync();
+
+    public ValueTask DisposeAsync()
+    {
+        Feed.OnChange -= HandleFeedChangedAsync;
+        return ValueTask.CompletedTask;
+    }
+}
