@@ -1,0 +1,9 @@
+## .NET
+bin/
+obj/
+*.user
+.vs/
+.vscode/
+
+## OS
+.DS_Store
